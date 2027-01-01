@@ -4,6 +4,7 @@ import { isChord, transposeChord, shapeFor, parseChord, pitch, normalQuality, IN
 import { parseSheet, formatSheet, chordsIn, importText, labelStanzas, buildSheet, relaySections, spreadChords } from '../js/sheet.js';
 import { CATALOG, sameSong } from '../js/catalog.js';
 import { cleanTitle, mergeResults } from '../js/lyrics.js';
+import { CHARTS, buildChart } from '../js/charts.js';
 import { TRADITIONAL } from '../js/traditional.js';
 
 test('recognises chord names, not words', () => {
@@ -81,4 +82,16 @@ test('tidies and merges online results', () => {
   const row = (id, trackName, artistName, plainLyrics = 'la') => ({ id, trackName, artistName, plainLyrics });
   const out = mergeResults([row(1, 'Song A', 'Cover Band'), row(2, 'X - Song A', 'X'), row(3, 'Song A', 'X'), row(4, 'X - Song B', 'X'), row(5, 'C', 'X', null)]);
   assert.deepEqual(out.map((s) => s.id), ['lrc:2', 'lrc:1', 'lrc:4']);
+});
+test('line-by-line charts are valid and land on the right word', () => {
+  for (const [id, chart] of Object.entries(CHARTS)) {
+    assert.ok(CATALOG.some((s) => s.id === id), id);
+    assert.equal(chart.rows.filter((r) => !/^[#=]/.test(r)).length, chart.lines, id);
+    const text = buildChart(Array(chart.lines).fill('a b c d e f g h i j').join('\n'), chart);
+    for (const c of text.matchAll(/\[([^\]]+)\]/g)) if (!/^(Intro|Verse|Chorus|Bridge|Outro|Solo|Riff|Instr)/.test(c[1])) checkShape(c[1]);
+  }
+  const chart = { lines: 2, rows: ['#Verse', 'G:1 D:e', '#Riff', '= D D6', '-'] };
+  assert.equal(buildChart('one two\n\nthree', chart), '[Verse]\none [G]two [D]\n\n[Riff]\n[D] [D6]\nthree');
+  assert.equal(buildChart('one\ntwo\nthree', chart), null);
+  assert.equal(buildChart('one\ntwo', chart), null);
 });

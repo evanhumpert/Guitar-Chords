@@ -149,6 +149,9 @@ Watermelon Sugar|Harry Styles|0|Pop|Dm Am / C G|Dm Am / C G|
 Dance Monkey|Tones and I|2|Pop|Em C / D Bm|Em C / D Bm|
 Blinding Lights|The Weeknd|1|Pop|Em Bm / D A|Em Bm / D A|
 Shallow|Lady Gaga|0|Pop|Em D G / C G D|Am D / G D Em / Am D / G D Em|
+New Kid in Town|Eagles|0|Rock|E / F#m B / A B / E|C#m F# / C#m F# / C#m F# / F#m B7|B7 E / B7 C#m / B F#7 / Am7 C D
+Harvest Moon|Neil Young|0|Folk|Em / D / Em / D / G / D / G / D|A7sus4 / A7|
+Tequila Sunrise|Eagles|0|Rock|G / D Am / D7 G|G / D Am / D7 G|Em C / Em C / Am D7
 `;
 export const normal = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
   .replace(/\(.*?\)|\[.*?\]/g, ' ').replace(/\s-\s.*$/, '').replace(/['’.]/g, '').replace(/&/g, 'and')

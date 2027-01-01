@@ -2,11 +2,20 @@ import { transposeChord, isChord, ROOTS, numerals, INTERVALS, shapeFor } from '.
 import { parseSheet, formatSheet, chordsIn, importText, buildSheet, relaySections } from './sheet.js';
 import { CATALOG, normal, sameSong } from './catalog.js';
 import { TRADITIONAL } from './traditional.js';
+import { CHARTS, buildChart } from './charts.js';
 import { searchOnline, lyricsFor, lyricsById } from './lyrics.js';
 import { diagram, strum } from './diagram.js';
 import { store, persist, byRecent, keep } from './store.js';
 
 const LIBRARY = [...CATALOG, ...TRADITIONAL];
+// Songs opened as plain lyrics that have since joined the library: use the library's version with chords.
+for (const s of Object.values(store.songs)) {
+  if (!s.id.startsWith('lrc:') || s.edited) continue;
+  const better = LIBRARY.find((l) => sameSong(l, s));
+  if (!better) continue;
+  delete store.songs[s.id];
+  if (s.fav && !store.songs[better.id]) store.songs[better.id] = { shift: 0, ...better, fav: true, opened: s.opened };
+}
 const $ = (id) => document.getElementById(id);
 const view = $('view');
 const dialog = $('sheet');
@@ -147,9 +156,13 @@ async function fetchLyrics() {
   let problem;
   try {
     if (mine.id.startsWith('lrc:') && !mine.lyrics) Object.assign(mine, await lyricsById(mine.id));
-    const lyrics = mine.lyrics || await lyricsFor(mine);
+    const chart = CHARTS[mine.id];
+    const exact = chart && await lyricsById(`lrc:${chart.lyricsId}`).catch(() => null);
+    const lyrics = exact?.lyrics || mine.lyrics || await lyricsFor(mine);
     if (lyrics) {
-      mine.text = buildSheet(lyrics, mine.prog);
+      const charted = chart && buildChart(lyrics, chart);
+      mine.charted = !!charted;
+      mine.text = charted || buildSheet(lyrics, mine.prog);
       delete mine.lyrics;
     } else problem = 'No lyrics were found for this song.';
   } catch {
@@ -177,7 +190,7 @@ function drawSong(...body) {
   document.title = (song.title || 'Song') + ' | Fretbook';
   const rows = song.text ? parseSheet(song.text) : [];
   const chords = chordsIn(rows);
-  const auto = song.text && song.prog && !song.edited;
+  const auto = song.text && song.prog && !song.edited && !song.charted;
   const web = encodeURIComponent(`${song.title || ''} ${song.artist || ''}`);
   const star = h('button.icon', { 'aria-label': 'Save song', 'aria-pressed': String(!!song.fav), onclick: () => {
     song.fav = !song.fav; star.setAttribute('aria-pressed', String(song.fav)); save(); toast(song.fav ? 'Saved' : 'Removed from saved');

@@ -1,7 +1,7 @@
 // Network first so updates arrive; the cached copy is used when offline.
-const CACHE = 'fretbook-v1';
+const CACHE = 'fretbook-v2';
 const FILES = ['./', 'style.css', 'manifest.webmanifest', 'icons/icon-192.png',
-  ...['app', 'music', 'sheet', 'catalog', 'traditional', 'lyrics', 'diagram', 'store'].map((f) => `js/${f}.js`)];
+  ...['app', 'music', 'sheet', 'catalog', 'charts', 'traditional', 'lyrics', 'diagram', 'store'].map((f) => `js/${f}.js`)];
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys()
   .then((keys) => Promise.all(keys.filter((k) => k.startsWith('fretbook-') && k !== CACHE).map((k) => caches.delete(k))))
