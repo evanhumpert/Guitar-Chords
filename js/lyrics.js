@@ -2,9 +2,15 @@
 import { normal, sameSong } from './catalog.js';
 const API = 'https://lrclib.net/api';
 
-async function get(path, signal) {
+async function get(path, signal, retry = true) {
   const timeout = AbortSignal.timeout(15000);
   const res = await fetch(API + path, { signal: signal ? anySignal(signal, timeout) : timeout });
+  if (res.status === 429 && retry) { // asked to slow down: wait as told (within reason), then try once more
+    const wait = Math.min(Number(res.headers.get('retry-after')) || 2, 8);
+    await new Promise((done) => setTimeout(done, wait * 1000));
+    signal?.throwIfAborted();
+    return get(path, signal, false);
+  }
   if (!res.ok) throw new Error(`Lyrics service answered ${res.status}`);
   return res.json();
 }
@@ -16,21 +22,33 @@ function anySignal(...signals) {
   }
   return c.signal;
 }
-const toSong = (r) => ({ id: `lrc:${r.id}`, title: r.trackName, artist: r.artistName, lyrics: r.plainLyrics });
+/** Many uploads are titled "Artist - Title" or "Title - Artist"; keep just the title. */
+export function cleanTitle(title, artist) {
+  const parts = title.split(' - ');
+  const kept = parts.filter((p) => normal(p) !== normal(artist));
+  return kept.length ? kept.join(' - ').trim() : title;
+}
+const toSong = (r) => ({ id: `lrc:${r.id}`, title: cleanTitle(r.trackName, r.artistName), artist: cleanTitle(r.artistName, r.trackName), lyrics: r.plainLyrics });
+
+/** One entry per song; songs with the most uploads (usually the well-known version) come first. */
+export function mergeResults(rows) {
+  const groups = new Map();
+  for (const s of rows.filter((r) => r.plainLyrics && r.trackName && r.artistName).map(toSong)) {
+    const key = normal(s.title) + '|' + normal(s.artist);
+    if (groups.has(key)) groups.get(key).count++;
+    else groups.set(key, { song: s, count: 1 });
+  }
+  return [...groups.values()].sort((a, b) => b.count - a.count).map((g) => g.song);
+}
 
 /** Any song by title, artist, or both; one entry per song. */
 export async function searchOnline(query, signal) {
-  const rows = await get('/search?q=' + encodeURIComponent(query), signal);
-  const seen = new Set();
-  return rows.filter((r) => r.plainLyrics && r.trackName && r.artistName).map(toSong).filter((s) => {
-    const key = normal(s.title) + '|' + normal(s.artist);
-    return !seen.has(key) && seen.add(key);
-  }).slice(0, 25);
+  return mergeResults(await get('/search?q=' + encodeURIComponent(query), signal));
 }
 
 export async function lyricsFor(song) {
   const rows = await get(`/search?track_name=${encodeURIComponent(song.title)}&artist_name=${encodeURIComponent(song.artist)}`);
-  const hits = rows.filter((r) => r.plainLyrics && r.trackName && r.artistName && sameSong({ title: r.trackName, artist: r.artistName }, song));
+  const hits = rows.filter((r) => r.plainLyrics && r.trackName && r.artistName && sameSong(toSong(r), song));
   // Prefer the version that is split into stanzas, so verse and chorus can be told apart.
   hits.sort((a, b) => stanzas(b) - stanzas(a));
   return hits[0]?.plainLyrics || null;

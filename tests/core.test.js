@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { isChord, transposeChord, shapeFor, parseChord, pitch, normalQuality, INTERVALS, OPEN_STRINGS, ROOTS, numerals } from '../js/music.js';
 import { parseSheet, formatSheet, chordsIn, importText, labelStanzas, buildSheet, relaySections, spreadChords } from '../js/sheet.js';
 import { CATALOG, sameSong } from '../js/catalog.js';
+import { cleanTitle, mergeResults } from '../js/lyrics.js';
 import { TRADITIONAL } from '../js/traditional.js';
 
 test('recognises chord names, not words', () => {
@@ -72,4 +73,12 @@ test('spreads chords over short and long lines', () => {
 test('matches songs across spellings', () => {
   assert.ok(sameSong({ title: 'Hey Jude - Remastered 2015', artist: 'Beatles' }, { title: 'Hey Jude', artist: 'The Beatles' }));
   assert.ok(!sameSong({ title: 'Hurt', artist: 'Nine Inch Nails' }, { title: 'Hurt', artist: 'Johnny Cash' }));
+});
+test('tidies and merges online results', () => {
+  assert.equal(cleanTitle('Zach Bryan - Pink Skies', 'Zach Bryan'), 'Pink Skies');
+  assert.equal(cleanTitle('Bohemian Rhapsody - Queen', 'Queen'), 'Bohemian Rhapsody');
+  assert.equal(cleanTitle('Weezer', 'Weezer'), 'Weezer');
+  const row = (id, trackName, artistName, plainLyrics = 'la') => ({ id, trackName, artistName, plainLyrics });
+  const out = mergeResults([row(1, 'Song A', 'Cover Band'), row(2, 'X - Song A', 'X'), row(3, 'Song A', 'X'), row(4, 'X - Song B', 'X'), row(5, 'C', 'X', null)]);
+  assert.deepEqual(out.map((s) => s.id), ['lrc:2', 'lrc:1', 'lrc:4']);
 });
